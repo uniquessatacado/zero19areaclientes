@@ -7,15 +7,15 @@ var uuid = () => globalThis.crypto && "randomUUID" in globalThis.crypto ? global
 });
 var newId = uuid;
 var shirtFront = [
-  { view_code: "FRONT", name: "Peito esquerdo", x_cm: 9.5, y_cm: 7, sample_width_cm: 9 },
-  { view_code: "FRONT", name: "Peito direito", x_cm: -9.5, y_cm: 7, sample_width_cm: 9 },
-  { view_code: "FRONT", name: "Centro do peito", x_cm: 0, y_cm: 7, sample_width_cm: 10 },
-  { view_code: "FRONT", name: "Frente grande", x_cm: 0, y_cm: 20, sample_width_cm: 25 }
+  { view_code: "FRONT", name: "Peito esquerdo", x_cm: 14.2, y_cm: 3, sample_width_cm: 9 },
+  { view_code: "FRONT", name: "Peito direito", x_cm: -14.2, y_cm: 3, sample_width_cm: 9 },
+  { view_code: "FRONT", name: "Centro do peito", x_cm: 0, y_cm: 6.5, sample_width_cm: 10 },
+  { view_code: "FRONT", name: "Frente grande", x_cm: 0, y_cm: 17, sample_width_cm: 25 }
 ];
 var shirtBack = [
   { view_code: "BACK", name: "Nuca", x_cm: 0, y_cm: 4.5, sample_width_cm: 7 },
-  { view_code: "BACK", name: "Costas em cima", x_cm: 0, y_cm: 15, sample_width_cm: 30 },
-  { view_code: "BACK", name: "Costas grande", x_cm: 0, y_cm: 25, sample_width_cm: 30 }
+  { view_code: "BACK", name: "Costas em cima", x_cm: 0, y_cm: 16, sample_width_cm: 28 },
+  { view_code: "BACK", name: "Costas grande", x_cm: 0, y_cm: 24, sample_width_cm: 30 }
 ];
 var KIND_SEEDS = {
   CAMISETA: {
@@ -58,6 +58,78 @@ var KIND_SEEDS = {
     measureHint: { FRONT: "uma largura que voc\xEA conhece na pe\xE7a", BACK: "uma largura que voc\xEA conhece na pe\xE7a" }
   }
 };
+var MOCKUP_STANDARD = {
+  CAMISETA: {
+    width: 1600,
+    height: 2e3,
+    cm: 52,
+    noun: "uma camiseta",
+    views: {
+      FRONT: { a: { x: 188 / 793, y: 400 / 992 }, b: { x: 610 / 793, y: 400 / 992 }, ref: { x: 403 / 793, y: 193 / 992 }, molde: "/zero19/molde/camiseta-frente.png" },
+      BACK: { a: { x: 169 / 793, y: 400 / 992 }, b: { x: 591 / 793, y: 400 / 992 }, ref: { x: 396 / 793, y: 107 / 992 }, molde: "/zero19/molde/camiseta-costas.png" }
+    },
+    layout: [
+      "Imagem em p\xE9 de 1600 \xD7 2000 pixels (propor\xE7\xE3o 4:5).",
+      "Pe\xE7a centralizada na largura, reta, de frente, mangas abertas iguais dos dois lados.",
+      "Alto da gola a 8% da altura (160 px do topo) e barra de baixo a 92% (1840 px do topo).",
+      "Mangas at\xE9 4% de cada lateral (cerca de 65 px da borda).",
+      "De uma axila \xE0 outra: 53% da largura (cerca de 850 px)."
+    ]
+  }
+};
+function standardFor(kind, view, photo) {
+  const standard = MOCKUP_STANDARD[kind], guide = standard?.views[view];
+  if (!standard || !guide || !photo.width || !photo.height) return null;
+  return Math.abs(photo.width / photo.height / (standard.width / standard.height) - 1) <= 0.02 ? { standard, guide } : null;
+}
+function standardCalib(kind, view, photo) {
+  const found = standardFor(kind, view, photo);
+  if (!found) return null;
+  const { standard, guide } = found, at = (point) => ({ x: Math.round(point.x * photo.width * 10) / 10, y: Math.round(point.y * photo.height * 10) / 10 });
+  const calib = { a: at(guide.a), b: at(guide.b), cm: standard.cm }, ref = at(guide.ref), ppc = pxPerCm(calib);
+  return ppc ? { ...photo, px_per_cm: Math.round(ppc * 1e4) / 1e4, ref_x: ref.x, ref_y: ref.y, calib } : null;
+}
+var MOCKUP_FABRICS = [
+  { id: "ALGODAO", label: "100% algod\xE3o", texture: "malha de algod\xE3o penteado 100%, toque macio, trama fina e discreta, superf\xEDcie fosca, caimento natural" },
+  { id: "PV", label: "Malha PV (com viscose)", texture: "malha PV (poli\xE9ster com viscose), toque frio e liso, leve brilho acetinado, caimento fluido e um pouco mais pesado" },
+  { id: "DRYFIT", label: "Dry fit", texture: "tecido dry fit esportivo de poli\xE9ster, textura discreta de microfuros tipo gr\xE3o de arroz, leve brilho t\xE9cnico" },
+  { id: "POLIAMIDA", label: "Poliamida", texture: "poliamida com elastano, superf\xEDcie lisa e sedosa, brilho suave, caimento justo e el\xE1stico" },
+  { id: "SUEDINE", label: "Suedine", texture: "suedine (malha de algod\xE3o com toque aveludado tipo pele de p\xEAssego), superf\xEDcie bem fosca e macia" },
+  { id: "POLIESTER", label: "Poli\xE9ster", texture: "malha 100% poli\xE9ster lisa, superf\xEDcie uniforme com leve brilho" }
+];
+var MOCKUP_FITS = {
+  CAMISETA: [
+    { id: "REGULAR", label: "Camiseta regular (normal)", ai: "uma camiseta de corte regular", note: "corte regular tradicional, gola careca canelada, manga curta" },
+    { id: "OVERSIZE", label: "Camiseta oversize", ai: "uma camiseta oversize", note: "corte oversize: corpo e mangas mais largos e um pouco mais compridos, ombro ca\xEDdo, gola careca canelada; a gola fica no MESMO lugar e do MESMO tamanho do molde" }
+  ],
+  BERMUDA: [{ id: "BERMUDA", label: "Bermuda", ai: "uma bermuda", note: "bermuda com c\xF3s e cord\xE3o, pernas retas at\xE9 o joelho" }],
+  MOLETOM: [
+    { id: "CAPUZ", label: "Moletom com capuz", ai: "um moletom com capuz", note: "moletom com capuz, bolso canguru, punhos e barra canelados" },
+    { id: "CARECA", label: "Moletom careca", ai: "um moletom gola careca", note: "moletom gola careca canelada, punhos e barra canelados" }
+  ],
+  OUTRA: [{ id: "OUTRA", label: "Outra pe\xE7a", ai: "a pe\xE7a", note: "a pe\xE7a como no produto" }]
+};
+var MOCKUP_BACKGROUND = "transparente (PNG); se a IA n\xE3o conseguir, branco liso puro (#FFFFFF), sem sombra e sem textura (o sistema tira esse fundo sozinho ao subir)";
+function mockupPrompt(input) {
+  const standard = MOCKUP_STANDARD[input.kind];
+  const fit = MOCKUP_FITS[input.kind].find((item) => item.id === input.choice.fit) || MOCKUP_FITS[input.kind][0];
+  const fabric = MOCKUP_FABRICS.find((item) => item.id === input.choice.fabric) || MOCKUP_FABRICS[0];
+  const color = input.choice.color.trim() || "a cor do produto";
+  const views = input.views.map((view) => view.toUpperCase());
+  return [
+    `Preciso de ${views.length === 1 ? "1 imagem" : `${views.length} imagens separadas`} de mockup fotogr\xE1fico realista (${views.join(" e ")}) de ${fit.ai} na cor ${color}, tecido ${fabric.texture}. Pe\xE7a lisa: sem estampa, sem logo e sem etiqueta \xE0 mostra. Produto: ${input.productName.trim()}.`,
+    `Modelo: ${fit.note}.`,
+    `Use ${views.length === 1 ? "a imagem anexada" : "as imagens anexadas"} como MOLDE (${views.map((view) => {
+      const name = view.toLowerCase(), of = /^costas\b/.test(name) ? `das ${name}` : `da ${name}`;
+      return `molde ${of} para a imagem ${of}`;
+    }).join(", ")}) e siga exatamente: mesma posi\xE7\xE3o, mesma escala, mesmo \xE2ngulo e o mesmo enquadramento. A gola fica no mesmo lugar e do mesmo tamanho do molde, com a mesma dist\xE2ncia at\xE9 o topo, at\xE9 embaixo e at\xE9 as duas laterais. Mude s\xF3 a cor, o tecido e o corte pedidos.`,
+    "Medidas de cada imagem (iguais ao molde):",
+    ...(standard ? standard.layout : ["Imagem em p\xE9, pe\xE7a centralizada, reta e de frente, com a mesma dist\xE2ncia das bordas do molde."]).map((line) => `- ${line}`),
+    `- Fundo ${MOCKUP_BACKGROUND.replace(" (o sistema tira esse fundo sozinho ao subir)", "")}.`,
+    "Luz suave de est\xFAdio, frontal e por igual, sem sombra dura; cor real do tecido e textura do tecido vis\xEDvel de perto. Costuras retas, sem amassados fortes, sem cabide, sem pessoa e sem nenhum objeto.",
+    "Entregue cada vista como uma imagem separada."
+  ].join("\n");
+}
 var measureHint = (kind, view) => KIND_SEEDS[kind]?.measureHint[view] || "uma largura que voc\xEA conhece na pe\xE7a";
 function refHint(refLabel, view) {
   const label = refLabel.trim().toLowerCase();
@@ -135,14 +207,15 @@ function editorPhoto(model, view) {
   return null;
 }
 function modelProblem(model) {
-  if (!model.name.trim()) return "D\xEA um nome ao modelo.";
-  const colors = model.colors.filter((color) => color.active && color.product?.active !== false);
-  if (!colors.length) return "Escolha pelo menos uma cor (produto ativo da loja).";
-  for (const color of colors) for (const view of model.views) {
-    if (!photoFor(model, color.id, view.code)) return `A cor ${color.name} n\xE3o tem foto com a medida marcada na vista ${view.label} (suba a foto dessa cor ou a foto base para pintar).`;
-  }
-  if (!model.positions.length) return "Salve pelo menos uma posi\xE7\xE3o.";
+  if (!model.name.trim()) return "D\xEA um nome \xE0 pe\xE7a.";
+  const color = model.colors[0];
+  if (!color || color.product?.active === false) return "O produto est\xE1 desativado em Meus produtos.";
+  for (const view of model.views) if (!photoFor(model, color.id, view.code)) return `Falta o mockup com a medida marcada na vista ${view.label}.`;
   return "";
+}
+function guessKind(name) {
+  const text = String(name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+  return /BERMUDA|SHORT/.test(text) ? "BERMUDA" : /MOLETOM|BLUSA|CASACO|JAQUETA/.test(text) ? "MOLETOM" : /CAMIS|REGATA|BLUSINHA|BABY ?LOOK/.test(text) ? "CAMISETA" : "OUTRA";
 }
 var NAMED = [
   [/AZUL MARINHO|MARINHO/, "#1B2A4A"],
@@ -328,16 +401,22 @@ export {
   EXTRA_VIEWS,
   KIND_LABEL,
   KIND_SEEDS,
+  MOCKUP_BACKGROUND,
+  MOCKUP_FABRICS,
+  MOCKUP_FITS,
+  MOCKUP_STANDARD,
   cmText,
   cmToPx,
   distance,
   editorPhoto,
   formatCm,
   guessHex,
+  guessKind,
   heightFromWidth,
   isCalibrated,
   loadStudioImage,
   measureHint,
+  mockupPrompt,
   modelProblem,
   newId,
   newModel,
@@ -353,6 +432,8 @@ export {
   roundCm,
   sizeRank,
   sortSizes,
+  standardCalib,
+  standardFor,
   validHex,
   wearerSide,
   widthFromHeight

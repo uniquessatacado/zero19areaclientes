@@ -1,7 +1,8 @@
 // Estampas da loja · Monte sua peça (2.17.106): a tela no Chrome de verdade com banco e Storage SIMULADOS (nada real é lido ou
-// gravado). Sobe uma arte com sobra transparente (corte), medida largura → altura, preço, posição salva, arrastar (vira posição
-// própria com nome), ajuste de 0,5 cm, cores liberadas, peça sem foto avisa, salvar: o arquivo de impressão tem os pixels EXATOS
-// do original recortado e o DPI gravado; arte pequena é ampliada para 300 DPI com aviso; excluir com confirmação; PC e celular.
+// gravado). Aba Peças e posições: arrastar, ajustar 0,5 cm, nova posição, renomear e salvar. Estampa: arte com sobra transparente
+// (corte), medida largura → altura, preço, várias posições por peça (botões e tocando nos quadros da foto), peça sem mockup avisa;
+// salvar: o arquivo de impressão tem os pixels EXATOS do original recortado e o DPI gravado; arte pequena é ampliada para 300 DPI;
+// medida acima do limite bloqueada; excluir com confirmação; PC e celular.
 // Uso: node scripts/zero19-store-prints-browser-qa.mjs [pasta das fotos]   (antes: npm run build, para existir o dist/)
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -24,14 +25,17 @@ const harness = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><
 <body><div id="app"></div><div id="toasts"></div><script type="module">
 const qa = window.qa = { uploads: {}, rpcs: [], prints: [], fail: null };
 const photo = (id, view, color, url) => ({ id, view_code: view, color_id: color, url, path: 'x', width: 793, height: 992, px_per_cm: 8.115, ref_x: 398, ref_y: 166, calib: null });
-const models = [
-  { id: 'm1', name: 'Camiseta algodão', kind: 'CAMISETA', active: true, views: [{ code: 'FRONT', label: 'Frente', ref_label: 'Meio da gola' }, { code: 'BACK', label: 'Costas', ref_label: 'Meio da gola' }],
-    colors: [{ id: 'red', product_id: 1, name: 'Vermelha', hex: '#C62828', active: true }, { id: 'black', product_id: 2, name: 'Preta', hex: '#1A1A1A', active: true }],
-    photos: [photo('f1', 'FRONT', null, '/foto/white-front.png'), photo('f2', 'BACK', null, '/foto/white-back.png'), photo('f3', 'FRONT', 'red', '/foto/red-front.png')],
-    positions: [{ id: 'p1', view_code: 'FRONT', name: 'Peito esquerdo', x_cm: 9.5, y_cm: 7, sample_width_cm: 9 }, { id: 'p2', view_code: 'FRONT', name: 'Peito direito', x_cm: -9.5, y_cm: 7, sample_width_cm: 9 },
-      { id: 'p3', view_code: 'BACK', name: 'Nuca', x_cm: 0, y_cm: 4.5, sample_width_cm: 7 }] },
-  { id: 'm2', name: 'Bermuda', kind: 'BERMUDA', active: false, views: [{ code: 'FRONT', label: 'Frente', ref_label: 'Meio do cós' }], colors: [{ id: 'b1', product_id: 3, name: 'Preta', hex: '#111111', active: true }], photos: [],
-    positions: [{ id: 'p9', view_code: 'FRONT', name: 'Perna esquerda', x_cm: 13, y_cm: 28, sample_width_cm: 8 }] },
+const models = window.qaModels = [
+  { id: 'm1', name: 'Camiseta Algodão Vermelha', kind: 'CAMISETA', active: true, views: [{ code: 'FRONT', label: 'Frente', ref_label: 'Meio da gola' }, { code: 'BACK', label: 'Costas', ref_label: 'Meio da gola' }],
+    colors: [{ id: 'red', product_id: 1, name: 'Vermelha', hex: '#C62828', active: true }],
+    photos: [photo('f1', 'FRONT', 'red', '/foto/red-front.png'), photo('f2', 'BACK', 'red', '/foto/red-back.png')],
+    positions: [{ id: 'p1', view_code: 'FRONT', name: 'Peito esquerdo', x_cm: 9.5, y_cm: 7, sample_width_cm: 9, in_use: 0 }, { id: 'p2', view_code: 'FRONT', name: 'Peito direito', x_cm: -9.5, y_cm: 7, sample_width_cm: 9, in_use: 0 },
+      { id: 'p3', view_code: 'BACK', name: 'Nuca', x_cm: 0, y_cm: 4.5, sample_width_cm: 7, in_use: 2 }] },
+  { id: 'm2', name: 'Bermuda Preta', kind: 'BERMUDA', active: false, views: [{ code: 'FRONT', label: 'Frente', ref_label: 'Meio do cós' }], colors: [{ id: 'b1', product_id: 3, name: 'Preta', hex: '#111111', active: true }], photos: [],
+    positions: [{ id: 'p9', view_code: 'FRONT', name: 'Perna esquerda', x_cm: 13, y_cm: 28, sample_width_cm: 8, in_use: 0 }] },
+  { id: 'm3', name: 'Camiseta Preta PV', kind: 'CAMISETA', active: true, views: [{ code: 'FRONT', label: 'Frente', ref_label: 'Meio da gola' }, { code: 'BACK', label: 'Costas', ref_label: 'Meio da gola' }],
+    colors: [{ id: 'blk', product_id: 4, name: 'Preta', hex: '#111111', active: true }],
+    photos: [photo('f3', 'FRONT', 'blk', '/foto/red-front.png'), photo('f4', 'BACK', 'blk', '/foto/red-back.png')], positions: [] },
 ];
 const payload = () => ({ tenant_id: 'T', owner_id: 'O', models, prints: JSON.parse(JSON.stringify(qa.prints)) });
 const supabase = {
@@ -48,6 +52,7 @@ const supabase = {
       qa.prints = [...qa.prints.filter(x => x.id !== p.id), full]; qa.saved = p;
       return { data: { id: p.id, ...payload() }, error: null };
     }
+    if (name === 'zero19_studio_save_positions') { const m = models.find(x => x.id === args.p_model_id); qa.positions = args.p_positions; m.positions = args.p_positions.map(p => ({ ...p, in_use: (m.positions.find(o => o.id === p.id) || {}).in_use || 0 })); return { data: payload(), error: null }; }
     if (name === 'zero19_studio_delete_print') { qa.prints = qa.prints.filter(x => x.id !== args.p_print_id); return { data: payload(), error: null }; }
     return { data: null, error: { message: 'rpc ' + name } };
   },
@@ -126,6 +131,44 @@ try {
     await send('Page.navigate', { url: base + '/qa.html' });
     await until('window.qaReady && /Nenhuma estampa ainda/.test(document.body.innerText)', 'lista vazia');
     await shot(`${name}-1-lista`);
+    // Peças e posições: arrastar, 0,5 cm, nova posição, renomear, salvar.
+    await click('[data-ls-tab="positions"]');
+    await until('document.querySelector("#lsPosCanvas") && document.querySelector("#lsPosCanvas").width>100', 'mockup das posições');
+    assert(/Peito esquerdo/.test(await evaluate('document.querySelector(".ls-pos-edit input").value')), 'primeira posição escolhida');
+    await until('document.querySelector("#lsPosSvg g:last-of-type rect")', 'quadros das posições');
+    await dragBy('#lsPosSvg g:last-of-type rect', 20, 0);
+    await click('[data-ls-pnudge="0|0.5"]');
+    await click('[data-ls-padd]');
+    await type('[data-ls-pfield="name"]', 'Centro do peito');
+    await until('/Alterações não salvas nas posições/.test(document.body.innerText)', 'aviso de não salvo');
+    await shot(`${name}-2-posicoes`);
+    await click('[data-ls="savepos"]');
+    await until('window.qa.positions && /Posições salvas\\./.test(document.body.innerText)', 'posições salvas');
+    const saved = await evaluate('window.qa.positions');
+    assert.equal(saved.length, 4, 'nova posição gravada');
+    const chest = saved.find(p => p.id === 'p1');
+    assert(chest.x_cm > 9.5 && chest.y_cm === 7.5, `peito esquerdo arrastado e descido: ${chest.x_cm} × ${chest.y_cm}`);
+    assert(saved.some(p => p.name === 'Centro do peito' && p.view_code === 'FRONT'), 'nome da nova posição');
+    await click('[data-ls-posview="BACK"]');
+    await until('/Em uso por 2 estampa/.test(document.body.innerText) && !document.querySelector("[data-ls-pdel]")', 'posição em uso não apaga');
+    // Peça nova sem posições: posições padrão (peito na reta da quina da gola) e copiar de outra peça.
+    await click('[data-ls-posmodel="m3"]');
+    await until('document.querySelector("[data-ls-pseed]") && document.querySelector("[data-ls-pcopy=m1]")', 'começar pelas posições padrão ou copiar');
+    assert(/Posições padrão da frente \(Peito esquerdo, Peito direito, Centro do peito, Frente grande\)/.test(await text()), 'posições padrão da camiseta');
+    await click('[data-ls-pseed]');
+    await until('/Alterações não salvas nas posições/.test(document.body.innerText) && document.querySelectorAll("#lsPosSvg g rect").length===4', 'padrão criado');
+    assert(/14,2 cm para a direita na foto \(lado esquerdo de quem veste\)/.test(await text()), 'peito esquerdo na reta da quina da gola');
+    await shot(`${name}-2b-padrao`);
+    await click('[data-ls-posview="BACK"]');
+    await until('document.querySelector("[data-ls-pcopy=m1]")', 'copiar costas');
+    await click('[data-ls-pcopy="m1"]');
+    await until('/Nuca/.test(document.querySelector(".ls-pos-edit input")?.value || "")', 'nuca copiada');
+    await click('[data-ls="savepos"]');
+    await until('window.qa.positions.length===5 && /Posições salvas\./.test(document.body.innerText)', 'posições da peça nova salvas');
+    const m3 = await evaluate('window.qa.positions');
+    assert(m3.find(p => p.name === 'Peito esquerdo').x_cm === 14.2 && m3.find(p => p.name === 'Nuca').y_cm === 4.5, 'padrão e cópia gravados');
+    await click('[data-ls-tab="prints"]');
+    // Nova estampa
     await click('[data-ls="new"]');
     await until('/Escolher a arte/.test(document.body.innerText)', 'nova estampa');
     // Arte grande com sobra transparente: corta a sobra, nome pelo arquivo.
@@ -140,41 +183,38 @@ try {
     assert(Math.abs(Number(h.replace(',', '.')) - 9 * Number(px[2]) / Number(px[1])) < 0.11, 'altura acompanha: ' + h);
     assert(/vai com os pixels do arquivo/.test(await text()), 'qualidade ótima');
     await type('[data-ls-field=price]', '15,00');
-    // Camiseta: começa no Peito esquerdo, desenhada.
-    await click('[data-ls-model="m1"]');
+    // Categoria: obrigatória; Marca pede qual marca.
+    await until('/Escolha a categoria da estampa/.test(document.querySelector(".ls-bar").innerText)', 'pede categoria');
+    await click('[data-ls-catpick="Marca"]');
+    await until('/Qual marca\?/.test(document.body.innerText) && /Diga qual é a marca/.test(document.querySelector(".ls-bar").innerText)', 'pede a marca');
+    await type('[data-ls-field=subcategory]', 'Nike');
+    // Camiseta: posições por botão e tocando no quadro da foto.
+    await click('[data-ls-toggle="m1"]');
     await until('document.querySelector("#lsCanvas-m1") && document.querySelector("#lsCanvas-m1").width>100', 'peça desenhada');
-    assert(/Peito esquerdo/.test(await evaluate('document.querySelector(".ls-pos.on").textContent')), 'posição salva escolhida');
-    assert(/9,5 cm para a direita na foto \(lado esquerdo de quem veste\)/.test(await text()), 'mostra o lado');
-    await shot(`${name}-2-posicao-salva`);
-    await click('[data-ls-pos="m1|p2"]');
-    await until('/Peito direito/.test(document.querySelector(".ls-pos.on").textContent) && /lado direito de quem veste/.test(document.body.innerText)', 'troca para peito direito');
-    // Arrastar: vira posição própria com o nome da salva "(ajustada)".
-    await until('document.querySelector("#lsSvg-m1 .ls-handle")', 'alça');
-    await dragBy('#lsSvg-m1 .ls-handle', 25, 30);
-    await until('/Posição própria/.test(document.querySelector(".ls-pos.on").textContent) && document.querySelector("[data-ls-label=m1]")?.value==="Peito direito (ajustada)"', 'virou posição própria');
-    await click('[data-ls-nudge="m1|0|0.5"]');
-    // Cores: só a vermelha.
-    await click('[data-ls-allcolors="m1"]');
-    await until('document.querySelectorAll("[data-ls-color]").length===2', 'cores aparecem');
-    await click('[data-ls-color="m1|black"]');
-    await until('document.querySelectorAll(".ls-swatch.on").length===1', 'só vermelha');
-    await until('document.querySelector("#lsCanvas-m1").width>100 && document.querySelectorAll(".ls-dot").length===1 && /Vermelha/.test(document.querySelector(".ls-dot").title)', 'prévia só na cor liberada');
-    await shot(`${name}-3-arrastada`);
-    // Bermuda sem foto: avisa.
-    await click('[data-ls-model="m2"]');
-    await until('/ainda não tem foto com a medida/.test(document.body.innerText)', 'bermuda sem foto avisa');
-    await click('[data-ls-model="m2"]');
+    await click('[data-ls-ppick="m1|p1"]');
+    await click('[data-ls-ppick="m1|p3"]');
+    await until('document.querySelector("#lsCanvas-m1").width>100 && document.querySelectorAll("#lsSvg-m1 [data-ls-ptoggle]").length===1', 'mostra as costas (nuca)');
+    await click('[data-ls-pview="m1|FRONT"]');
+    await until('document.querySelectorAll("#lsSvg-m1 [data-ls-ptoggle]").length===3', 'frente com 3 posições');
+    await evaluate('document.querySelector("#lsSvg-m1 [data-ls-ptoggle=\\"m1|p2\\"]").dispatchEvent(new MouseEvent("click",{bubbles:true}))');
+    await until('document.querySelectorAll(".ls-pos.on[data-ls-ppick]").length===3', 'peito direito pelo quadro');
+    await click('[data-ls-ppick="m1|p2"]');
+    await until('document.querySelectorAll(".ls-pos.on[data-ls-ppick]").length===2', 'tirou o peito direito');
+    await shot(`${name}-3-posicoes-da-estampa`);
+    // Bermuda sem mockup: avisa.
+    await click('[data-ls-toggle="m2"]');
+    await until('/não tem mockup com a medida marcada/.test(document.body.innerText)', 'bermuda sem mockup avisa');
+    await click('[data-ls-toggle="m2"]');
     let overflow = await evaluate('document.documentElement.scrollWidth-innerWidth'); assert(overflow <= 1, 'rolagem lateral ' + overflow);
     // Salvar: arte (original + impressão), prévia e estampa.
     await until('/Tudo certo para salvar/.test(document.body.innerText)', 'pronto para salvar');
     await click('[data-ls="save"]');
     await until('window.qa.saved && /Estampa salva/.test(window.toasts.join("|"))', 'salvou');
-    const saved = await evaluate('window.qa.saved'), asset = await evaluate('window.qa.asset');
-    assert.equal(saved.name, 'Logo teste'); assert.equal(saved.price, 15); assert.equal(saved.width_cm, 9); assert.equal(saved.active, true);
-    assert.equal(saved.placements.length, 1);
-    const pl = saved.placements[0];
-    assert.equal(pl.position_id, null); assert.equal(pl.label, 'Peito direito (ajustada)'); assert.deepEqual(pl.color_ids, ['red']); assert.equal(pl.all_colors, false);
-    assert(pl.x_cm > -9.5 && pl.x_cm < 5 && pl.y_cm > 7.5 && pl.y_cm < 30, `arrastado para a direita e para baixo e descido 0,5: ${pl.x_cm} × ${pl.y_cm}`);
+    const savedPrint = await evaluate('window.qa.saved'), asset = await evaluate('window.qa.asset');
+    assert.equal(savedPrint.category, 'Marca'); assert.equal(savedPrint.subcategory, 'Nike');
+    assert.equal(savedPrint.name, 'Logo teste'); assert.equal(savedPrint.price, 15); assert.equal(savedPrint.width_cm, 9); assert.equal(savedPrint.active, true);
+    assert.deepEqual(savedPrint.placements.map(p => p.position_id).sort(), ['p1', 'p3'], 'duas posições liberadas');
+    assert(savedPrint.placements.every(p => p.model_id === 'm1' && p.width_cm === null), 'peça e largura padrão');
     assert(/^O\/loja-estampas\/[0-9a-f-]{36}\/original\.png$/.test(asset.p_original_path) && /print-[0-9a-f]{8}\.png$/.test(asset.p_processed_path), 'caminhos');
     assert(asset.p_source_dpi >= 300, 'DPI de origem ' + asset.p_source_dpi);
     assert.equal(asset.p_width_px, Number(px[1])); assert.equal(asset.p_height_px, Number(px[2]));
@@ -188,7 +228,7 @@ try {
     assert.equal(check.dpi, Math.round(Number(px[1]) / (9 / 2.54)), 'DPI exato gravado');
     assert.equal(check.diff, 0, 'pixels exatos do original (recorte começa 2 px antes da arte)');
     assert(check.preview, 'prévia pública enviada');
-    await until('/Peito direito \\(ajustada\\)/.test(document.body.innerText)', 'volta à edição salva');
+    await until('/2 posição/.test(document.body.innerText)', 'volta à edição salva');
     await clickText('← Estampas');
     await until('document.querySelector("[data-ls-open]") && /No site e no PDV/.test(document.body.innerText)', 'cartão na lista');
     await shot(`${name}-4-lista`);
@@ -199,12 +239,22 @@ try {
     await type('[data-ls-field=width]', '9');
     await until('/será ampliado para 300 DPI/.test(document.body.innerText)', 'avisa ampliação');
     await type('[data-ls-field=price]', '10');
+    await click('[data-ls-catpick="Frases"]');
     await evaluate('document.querySelector("[data-ls-field=active]").click()');
     await until('/Desligada \\(não aparece\\)/.test(document.body.innerText)', 'desligada');
     await click('[data-ls="save"]');
     await until('window.qa.prints.length===2', 'salvou a pequena');
     const small = await evaluate('window.qa.asset');
     assert.equal(small.p_width_px, Math.round(9 / 2.54 * 300), 'ampliada para 300 DPI na medida');
+    // Lista com filtro por categoria.
+    await clickText('← Estampas');
+    await until('document.querySelectorAll("[data-ls-cat]").length===3', 'filtro por categoria (Todas, Frases, Marca · Nike)');
+    assert(/Marca · Nike · 1/.test(await text()) && /Frases · 1/.test(await text()), 'categorias com a contagem');
+    await click('[data-ls-cat="Frases"]');
+    await until('document.querySelectorAll("[data-ls-open]").length===1 && /Frases/.test(document.querySelector("[data-ls-open]").innerText)', 'só a categoria escolhida');
+    await shot(`${name}-4b-categorias`);
+    await click('[data-ls-open]');
+    await until('document.querySelector("[data-ls=delete]")', 'abriu a pequena');
     // Medida maior que a arte aguenta: bloqueia com o motivo.
     await type('[data-ls-field=width]', '20');
     await until('/Grande demais para esta arte/.test(document.body.innerText) && document.querySelector("[data-ls=save]").disabled', 'bloqueia medida acima de 300 DPI');
@@ -219,5 +269,5 @@ try {
     console.log(name, 'ok');
   }
   assert.deepEqual(errors, [], 'erros de tela: ' + errors.join(' | '));
-  console.log('PASS Estampas da loja: corte da sobra, medida proporcional, preço, posição salva, arrastar (posição própria com nome), 0,5 cm, cores, peça sem foto avisa, arquivo com pixels exatos e DPI, arte pequena ampliada para 300 DPI, medida acima do limite bloqueada, excluir. Fotos em ' + output);
+  console.log('PASS Estampas da loja: posições (arrastar, 0,5 cm, nova, renomear, salvar, em uso não apaga), corte da sobra, medida proporcional, preço, várias posições por peça (botões e quadros da foto), peça sem mockup avisa, arquivo com pixels exatos e DPI, arte pequena ampliada para 300 DPI, medida acima do limite bloqueada, excluir. Fotos em ' + output);
 } finally { socket?.close(); child.kill(); server.close(); }

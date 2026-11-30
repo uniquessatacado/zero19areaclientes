@@ -83,3 +83,17 @@
   .ls-box{padding:12px;border-radius:18px}
   .ls-bar-actions{width:100%}.ls-bar-actions .btn{flex:1}
 }
+/* Abas Estampas / Peças e posições e editor de posições (30/11). */
+.ls-tabs{display:flex;gap:6px;margin:0 0 12px;padding:4px;border-radius:999px;background:#e2e8f0;width:max-content;max-width:100%}
+.ls-tabs button{min-height:42px;padding:0 18px;border:0;border-radius:999px;background:transparent;color:#334155;font-size:14px;font-weight:900;cursor:pointer}
+.ls-tabs button[aria-selected=true]{background:#0f172a;color:#fff}
+.ls-model-name{flex:1;min-width:120px;font-size:15px;color:#0f172a}
+.ls-pos-edit{display:grid;gap:10px}
+.ls-pos-edit .ls-row.ls-3{margin:0}
+/* Categoria da estampa e posições padrão (30/11). */
+.ls-row.ls-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (max-width:560px){.ls-row.ls-2{grid-template-columns:1fr}}
+.ls-cat-quick{margin:4px 0 0}
+.ls-cats{margin:0 0 12px}
+.ls-card-cat{color:#6d28d9!important;font-weight:900!important}
+.ls-starters{display:grid;gap:8px;justify-items:start}
