@@ -130,6 +130,7 @@ Armadilha do terminal (zsh): palavra que começa com `=` vira nome de comando (`
 
   Some `--no-verify-jwt` só nas que já são públicas sem login (hoje `calculate-shipping` e `zero19-freight`; confira com `supabase functions list` antes). **Publicar função vai ao ar na hora**, para todas as lojas que usam aquela função.
 - **Git não publica função.** Mudou `supabase/functions`, publique e confira com `supabase functions download <nome> --project-ref kedggjyerexnzmipaick --use-api` (baixa o que está no ar; compare com o repositório). O teste de tela usa simulador e não enxerga função velha: em 31/10 a camiseta GUGO passou nos testes e cobrou errado no site porque `political-checkout` não tinha sido publicada. Publicar leva junto o `_shared` do repositório (ex.: regras de frete ainda não publicadas): veja a diferença antes. Para conferir as principais de uma vez, só lendo: `node scripts/zero19-functions-live-check.mjs` (ATRASADA = o que está no ar difere do repositório).
+- **Catálogo do site das lojas (arquivo publicado)**: o site (src/pages/store/hooks/useStoreData.ts) lê `catalog/<loja>/latest.json` (ponteiro) e o `current.json` que ele aponta, não o banco. Gatilhos `trg_catalog_republish` em produtos, variações, banners, categorias etc. põem a loja em `public.catalog_publish_queue` (espera 45 s); o cron `venduss-catalog-process-queue` (1 em 1 min, `public.catalog_process_queue`) chama a função `publish-catalog`. Histórico em `public.catalog_publish_log`. Se o site mostra produto velho: olhe a última linha ok do log e a fila (fila presa = nada publica). Em 01/12 a fila estava presa desde 09/09 (o cron marcava in_flight e a função desistia ao ver a marca). Nunca use `product_variants(*)` no arquivo: é público e levaria custo.
 - Segredos: `.env` não vai para o Git; tokens de transportadora e Instagram ficam só no servidor (segredos das funções e tabelas privadas), nunca no navegador.
 
 ---
@@ -392,6 +393,7 @@ Em **Montar filme → Cor da fonte → Pegar cor no filme**, toque na tinta de u
 - 27/10/2026 — TV: enviar vídeo no painel e 2 Reels do Instagram por volta.
 - 27/10/2026 — PDV: personalização mais simples (prazo por botão, Adicionar e pagar).
 - 27/10/2026 — TV da loja (programa, cenas, dados públicos, função de mais vendidos).
+- 01/12/2026 — Catálogo publicado do site das lojas (fila presa de 09/09 a 01/12; como conferir).
 - 23/10/2026 — Venda rápida Brasil no PDV (arquivos, configuração, teste).
 - 20/10/2026 — Limite de 1000 linhas do Supabase (fila do 019, 2.17.82), `npx supabase db query` e cópia LF no Windows.
 - 20/10/2026 — Página Etiquetas de roupa (NovoVenduss).
