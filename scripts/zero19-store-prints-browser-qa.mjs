@@ -30,7 +30,7 @@ const models = window.qaModels = [
     colors: [{ id: 'red', product_id: 1, name: 'Vermelha', hex: '#C62828', active: true }],
     photos: [photo('f1', 'FRONT', 'red', '/foto/red-front.png'), photo('f2', 'BACK', 'red', '/foto/red-back.png')],
     positions: [{ id: 'p1', view_code: 'FRONT', name: 'Peito esquerdo', x_cm: 9.5, y_cm: 7, sample_width_cm: 9, in_use: 0 }, { id: 'p2', view_code: 'FRONT', name: 'Peito direito', x_cm: -9.5, y_cm: 7, sample_width_cm: 9, in_use: 0 },
-      { id: 'p3', view_code: 'BACK', name: 'Nuca', x_cm: 0, y_cm: 4.5, sample_width_cm: 7, in_use: 2 }] },
+      { id: 'p3', view_code: 'BACK', name: 'Nuca', x_cm: 0, y_cm: 4.5, sample_width_cm: 7, vertical_anchor: 'top', in_use: 2 }] },
   { id: 'm2', name: 'Bermuda Preta', kind: 'BERMUDA', active: false, views: [{ code: 'FRONT', label: 'Frente', ref_label: 'Meio do cós' }], colors: [{ id: 'b1', product_id: 3, name: 'Preta', hex: '#111111', active: true }], photos: [],
     positions: [{ id: 'p9', view_code: 'FRONT', name: 'Perna esquerda', x_cm: 13, y_cm: 28, sample_width_cm: 8, in_use: 0 }] },
   { id: 'm3', name: 'Camiseta Preta PV', kind: 'CAMISETA', active: true, views: [{ code: 'FRONT', label: 'Frente', ref_label: 'Meio da gola' }, { code: 'BACK', label: 'Costas', ref_label: 'Meio da gola' }],
@@ -52,7 +52,7 @@ const supabase = {
       qa.prints = [...qa.prints.filter(x => x.id !== p.id), full]; qa.saved = p;
       return { data: { id: p.id, ...payload() }, error: null };
     }
-    if (name === 'zero19_studio_save_positions') { const m = models.find(x => x.id === args.p_model_id); qa.positions = args.p_positions; m.positions = args.p_positions.map(p => ({ ...p, in_use: (m.positions.find(o => o.id === p.id) || {}).in_use || 0 })); return { data: payload(), error: null }; }
+    if (name === 'zero19_studio_save_positions') { const m = models.find(x => x.id === args.p_model_id); qa.positions = args.p_positions; m.positions = args.p_positions.map(p => ({ ...m.positions.find(o => o.id === p.id), ...p, in_use: (m.positions.find(o => o.id === p.id) || {}).in_use || 0 })); return { data: payload(), error: null }; }
     if (name === 'zero19_studio_delete_print') { qa.prints = qa.prints.filter(x => x.id !== args.p_print_id); return { data: payload(), error: null }; }
     return { data: null, error: { message: 'rpc ' + name } };
   },
@@ -194,6 +194,8 @@ try {
     await click('[data-ls-ppick="m1|p1"]');
     await click('[data-ls-ppick="m1|p3"]');
     await until('document.querySelector("#lsCanvas-m1").width>100 && document.querySelectorAll("#lsSvg-m1 [data-ls-ptoggle]").length===1', 'mostra as costas (nuca)');
+    const backTop = await evaluate("Number(document.querySelector('#lsSvg-m1 rect').getAttribute('y'))");
+    assert(Math.abs(backTop - (166 + (4.5 - 7 * 0.75 / 2) * 8.115)) < 0.01, 'a borda de cima da arte acompanha o quadro da nuca');
     await click('[data-ls-pview="m1|FRONT"]');
     await until('document.querySelectorAll("#lsSvg-m1 [data-ls-ptoggle]").length===3', 'frente com 3 posições');
     await evaluate('document.querySelector("#lsSvg-m1 [data-ls-ptoggle=\\"m1|p2\\"]").dispatchEvent(new MouseEvent("click",{bubbles:true}))');

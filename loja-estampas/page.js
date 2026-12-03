@@ -359,16 +359,24 @@ export function createStorePrintsPage(ctx) {
     canvas.style.display = ''; msg.textContent = '';
     const photo = shown.photo, ratio = ratioOf(d), w = pieceWidth(d, entry) || 10, h = ratio ? w / ratio : w, url = d.art ? d.art.previewUrl : d.preview_url;
     const here = all.filter(p => p.view_code === view);
+    // O editor move o centro do quadro de exemplo (altura = 75% da largura).
+    // Na prévia, use a mesma borda fixa da posição que a produção usa.
+    const centerY = p => {
+      const offset = (h - p.sample_width_cm * 0.75) / 2;
+      if (p.vertical_anchor === 'top') return p.y_cm + offset;
+      if (p.vertical_anchor === 'bottom') return p.y_cm - offset;
+      return p.y_cm;
+    };
     svg.setAttribute('viewBox', `0 0 ${photo.width} ${photo.height}`);
     canvas.parentElement.style.aspectRatio = `${photo.width} / ${photo.height}`;
     const ticket = {}; renders.set(modelId, ticket);
     const work = document.createElement('canvas');
-    const layers = url ? here.filter(p => entry.positions.has(p.id)).map(p => ({ url, xCm: p.x_cm, yCm: p.y_cm, widthCm: w, heightCm: h })) : [];
+    const layers = url ? here.filter(p => entry.positions.has(p.id)).map(p => ({ url, xCm: p.x_cm, yCm: centerY(p), widthCm: w, heightCm: h })) : [];
     await renderStudioScene(work, { photo, tintHex: shown.tint ? colorOf(model)?.hex : null, layers }, 1200).catch(() => null);
     if (renders.get(modelId) !== ticket) return;
     canvas.width = work.width; canvas.height = work.height; canvas.getContext('2d').drawImage(work, 0, 0);
     const unit = Math.max(photo.width, photo.height) / 100;
-    svg.innerHTML = here.map(p => { const on = entry.positions.has(p.id), r = printRect(photo, p.x_cm, p.y_cm, w, h);
+    svg.innerHTML = here.map(p => { const on = entry.positions.has(p.id), r = printRect(photo, p.x_cm, centerY(p), w, h);
       return `<g data-ls-ptoggle="${modelId}|${p.id}" style="cursor:pointer"><rect x="${r.x}" y="${r.y}" width="${r.width}" height="${r.height}" fill="${on ? 'transparent' : 'rgba(255,255,255,0.3)'}" stroke="${on ? '#16a34a' : '#334155'}" stroke-width="${unit * 0.3}" ${on ? '' : `stroke-dasharray="${unit} ${unit * 0.6}"`}/>`
         + `<text x="${r.cx}" y="${r.y - unit * 0.6}" text-anchor="middle" font-size="${unit * 1.8}" font-weight="900" fill="${on ? '#166534' : '#0f172a'}" stroke="#fff" stroke-width="${unit * 0.45}" paint-order="stroke" pointer-events="none">${on ? '✓ ' : ''}${esc(p.name)}</text></g>`; }).join('');
     svg.querySelectorAll('[data-ls-ptoggle]').forEach(g => g.addEventListener('click', () => { const [mid, pid] = g.dataset.lsPtoggle.split('|'); togglePick(mid, pid); }));
