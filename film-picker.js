@@ -14,6 +14,23 @@ const icons = {
   shirt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M8 3 3 5 1 10l4 2 2-3v12h10V9l2 3 4-2-2-5-5-2a4 4 0 0 1-8 0Z"/></svg>'
 };
 
+// 04/12 (dono: "pesquiso 9 e não filtra; tem que mostrar o que tem 9 e o que tem como nome 9"). A busca juntava o nome
+// da biblioteca (ZERO19) e o "Projeto 19" no texto de cada arte: "9", "1" ou "19" achavam TODAS. Agora busca de número
+// olha só o nome da arte (com 3 dígitos ou mais também a pasta e o projeto, para achar pelo nº do pedido) e o resultado
+// vem em ordem: nome igual, palavra igual ("Camisa 9"), nome que começa, palavra que começa, nome que contém, o resto.
+const wordsOf = text => text.split(/[^a-z0-9]+/).filter(Boolean);
+export function filmArtSearchRank(entry, query) {
+  const q = normalize(query); if (!q) return 0;
+  const name = entry.nameSearch ?? normalize(entry.asset?.name), words = wordsOf(name), numeric = /^\d+$/.test(q);
+  if (name === q) return 0;
+  if (words.includes(q)) return 1;
+  if (name.startsWith(q)) return 2;
+  if (words.some(word => word.startsWith(q))) return 3;
+  if (name.includes(q)) return 4;
+  if (numeric) return q.length >= 3 && String(entry.placeSearch ?? '').includes(q) ? 5 : -1;
+  return String(entry.search ?? '').includes(q) ? 6 : -1;
+}
+
 /** Only dimensions explicitly approved for print enter the film catalogue. */
 export function buildFilmAssetCatalogue({profiles = [], assetMap = new Map(), workspaces = [], projects = [], folders = []} = {}) {
   const assets = asMap(assetMap), workspaceMap = asMap(workspaces), projectMap = asMap(projects), folderMap = asMap(folders);
@@ -34,7 +51,8 @@ export function buildFilmAssetCatalogue({profiles = [], assetMap = new Map(), wo
     const folderName = folder?.name || (asset.folder_id ? '' : 'Sem pasta');
     const ownLibrary=workspace?.workspace_type!=='client'||/^(zero\s*19|zero19|019)(\b|\s)/i.test(String(companyName).trim());
     return [{id:asset.id, asset, profile, workspaceId:asset.workspace_id || '_unassigned', companyName, clientName, workspaceType:workspace?.workspace_type||'client', ownLibrary, projectName, folderName, path, widthCm, heightCm, aspect:widthCm/heightCm,
-      search:normalize([asset.name, companyName, clientName, projectName, folderName,ownLibrary?'biblioteca zero19':''].join(' '))}];
+      search:normalize([asset.name, companyName, clientName, projectName, folderName,ownLibrary?'biblioteca zero19':''].join(' ')),
+      nameSearch:normalize(asset.name), placeSearch:normalize([project?.title, folderName].join(' '))}];
   }).sort((left, right) => left.companyName.localeCompare(right.companyName, 'pt-BR') || String(left.asset.name).localeCompare(String(right.asset.name), 'pt-BR'));
 }
 
@@ -116,7 +134,11 @@ export function openFilmAssetPicker({profiles = [], assetMap = new Map(), worksp
   }
   const imageURL = entry => { try { const path=assetPreviewPath(entry.asset)||entry.path;return (previewUrl?.(path,entry.asset)||publicUrl(path))||''; } catch { return ''; } };
   const imageFallbackURL = entry => { try { return publicUrl(assetPreviewPath(entry.asset)||entry.path)||''; } catch { return ''; } };
-  const visibleEntries = () => catalogue.filter(entry => (activeCompany === 'all' || entry.workspaceId === activeCompany) && (!artQuery || entry.search.includes(artQuery)));
+  const visibleEntries = () => {
+    const inCompany = catalogue.filter(entry => activeCompany === 'all' || entry.workspaceId === activeCompany);
+    if (!artQuery) return inCompany;
+    return inCompany.map(entry => [entry, filmArtSearchRank(entry, artQuery)]).filter(([, rank]) => rank >= 0).sort((a, b) => a[1] - b[1]).map(([entry]) => entry);
+  };
   const defaults = entry => ({widthCm:entry.widthCm, heightCm:entry.heightCm, quantity:1});
   // 15/10 (dono): o tamanho digitado vale na hora, mesmo sem apertar "Usar tamanho" — antes ia o tamanho
   // cadastrado quando a pessoa digitava e já clicava em Adicionar/Selecionar.
@@ -229,7 +251,7 @@ export function openFilmAssetPicker({profiles = [], assetMap = new Map(), worksp
     find('[data-company-title]').textContent = activeCompany === 'all' ? 'Todas as empresas' : companies.get(activeCompany)?.name || 'Biblioteca de artes';
     find('[data-catalogue-count]').textContent = `${visible.length} ${visible.length===1?'arte disponível':'artes disponíveis'}${artQuery?' nesta busca':''}`;
     find('[data-action="select-visible"]').disabled = !visible.length || busy;
-    replacePreviewMarkup(find('.fp-art-grid'), visible.length ? visible.map(cardHTML).join('') : `<div class="fp-empty">${icons.image}<h4>${artQuery?'Nenhuma arte encontrada':'Nenhuma arte liberada ainda'}</h4><p>${artQuery?'Tente outro nome de arte, pasta ou projeto.':'Para aparecer aqui, a arte precisa estar pronta para impressão e ter largura e altura cadastradas.'}</p>${artQuery?'<button class="fp-button" data-action="clear-search">Limpar busca</button>':''}</div>`);
+    replacePreviewMarkup(find('.fp-art-grid'), visible.length ? visible.map(cardHTML).join('') : `<div class="fp-empty">${icons.image}<h4>${artQuery?'Nenhuma arte encontrada':'Nenhuma arte liberada ainda'}</h4><p>${artQuery?'Tente outro nome de arte, pasta ou projeto. Número procura no nome da arte.':'Para aparecer aqui, a arte precisa estar pronta para impressão e ter largura e altura cadastradas.'}</p>${artQuery?'<button class="fp-button" data-action="clear-search">Limpar busca</button>':''}</div>`);
     watchImages(find('.fp-art-grid'));
   }
   function renderSelection() {

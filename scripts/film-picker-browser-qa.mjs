@@ -15,7 +15,7 @@ const harness=`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><me
 import {openFilmAssetPicker} from '/film-picker.js';
 const art=(c,t,w=300,h=200)=>'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'"><rect x="8" y="8" width="'+(w-16)+'" height="'+(h-16)+'" rx="18" fill="'+c+'"/><text x="50%" y="58%" text-anchor="middle" font-family="Arial" font-weight="900" font-size="42" fill="#fff">'+t+'</text></svg>');
 const workspaces=[{id:'w1',company_name:'ZERO19',workspace_type:'library'},{id:'w2',company_name:'Academia Força Total',client_name:'Marcos',workspace_type:'client'},{id:'w3',company_name:'Escola Sol Nascente',client_name:'Diretoria',workspace_type:'client'}];
-const list=[['a1','w1','Logo ZERO19 peito','#ea580c','Z19',10,6],['a2','w1','Brasil 2026 costas','#16a34a','BR',28,20],['a3','w2','Força Total frente','#2563eb','FT',25,14],['a4','w2','Força Total manga','#7c3aed','FT',8,5],['a5','w3','Sol Nascente uniforme','#db2777','SOL',20,20],['a6','w3','Formatura 2026','#0891b2','2026',30,12]];
+const list=[['a1','w1','Logo ZERO19 peito','#ea580c','Z19',10,6],['a2','w1','Brasil 2026 costas','#16a34a','BR',28,20],['a3','w2','Força Total frente','#2563eb','FT',25,14],['a4','w2','Força Total manga','#7c3aed','FT',8,5],['a5','w3','Sol Nascente uniforme','#db2777','SOL',20,20],['a6','w3','Formatura 2026','#0891b2','2026',30,12],['a7','w1','Camisa 9','#111827','9',20,20],['a8','w1','9','#b91c1c','9',20,20],['a9','w1','Palmeiras costas','#15803d','P',28,10]];
 const assets=list.map(([id,w,name,c,t,wc,hc])=>({id,workspace_id:w,name,asset_type:'arte',processed_path:art(c,t,wc*20,hc*20),width:wc*20,height:hc*20}));
 const profiles=list.map(([id,,,,,wc,hc])=>({asset_id:id,default_width_cm:wc,default_height_cm:hc,ready_for_print:true,halftone:id==='a4'}));
 window.added=null;
@@ -62,6 +62,17 @@ try{
     await clickAt('[data-action="submit"]');await wait('window.added','adicionou');
     const added=await evaluate('window.added.map(i=>[i.sourceId,i.quantity,i.widthCm])');assert.deepEqual(added.sort(),[['a1',1,12],['a3',5,25]].sort(),`${vp.name}: o filme recebe quantidade e tamanho certos`);
   }
+  // 04/12 (dono: "pesquiso 9 e não filtra"): número procura no nome da arte; o nome da biblioteca ZERO19 não conta.
+  await evaluate('window.added=null;window.open()');await wait(`!!document.querySelector('[data-input="art-search"]')`,'janela aberta de novo');
+  await typeInto('[data-input="art-search"]','9');
+  const found9=await evaluate(`[...document.querySelectorAll('[data-card-id]')].map(n=>n.dataset.cardId)`);
+  assert.deepEqual(found9,['a8','a7','a1'],'busca 9: "9", depois "Camisa 9", depois o que tem 9 no nome (Logo ZERO19) · veio '+found9.join(','));
+  await shot('busca-9');
+  await typeInto('[data-input="art-search"]','palm');
+  assert.deepEqual(await evaluate(`[...document.querySelectorAll('[data-card-id]')].map(n=>n.dataset.cardId)`),['a9'],'busca palm');
+  await typeInto('[data-input="art-search"]','escola');
+  assert.deepEqual(await evaluate(`[...document.querySelectorAll('[data-card-id]')].map(n=>n.dataset.cardId).sort()`),['a5','a6'],'texto ainda acha pela empresa');
+  console.log('PASS busca: "9" filtra pelo nome da arte, texto continua achando por empresa');
   assert.deepEqual(errors,[],'sem erro no navegador');console.log('PASS Arte de empresa · fotos em '+out);
 }catch(error){console.error(error.stack||String(error));console.error('erros:',JSON.stringify(errors).slice(0,1500));try{await shot('falha')}catch{}console.error('fotos: '+out);process.exitCode=1}
 finally{try{await send('Browser.close')}catch{}socket?.close();child.kill();server.close()}
