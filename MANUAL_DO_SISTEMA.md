@@ -6,7 +6,7 @@
 >
 > Nunca escreva aqui senha, token, chave secreta ou dado pessoal de cliente.
 
-Última revisão: 30/11/2026.
+Última revisão: 09/12/2026.
 
 ---
 
@@ -247,6 +247,8 @@ Ao entregar, diga claramente **o que foi testado e o que não foi** (ex.: "testa
 - **Estoque por peça no Monte sua peça** (03/12; regra no AGENTS.md 03/12): `models.options.stock` = `{"free_sizes": [...]}` (tamanhos que vendem sem estoque; os outros pelo estoque do produto) ou ausente (segue `political_private.out_of_stock_sales_enabled()`). Banco (migração `20261203130000_studio_stock_rule.sql`): `zero19_studio.size_free(modelo, tamanho)` e `zero19_studio.size_available(modelo, variação, qtd)` usadas no catálogo (`sizes[].available` e `sizes[].free`), em `checkout_studio_piece` (recusa o tamanho sem estoque e marca `stock_free`), em `checkout_studio_items` e `political_checkout_create` (`order_items.metadata.stock_free`) e em `checkout_paid` (a linha `stock_free` não trava a confirmação). Painel: `StockRuleBox` em `Zero19StudioModelsPage.tsx` (RPCs `zero19_studio_stock_rule` e `zero19_studio_save_stock_rule`).
 - **Topo e banner da ideia (03/12)**: topo do site = `src/components/political/ZeroBrand.tsx` + `zero-brand.css` (usado em PoliticalCatalogPage, PoliticalPalmeirasPage, PoliticalMontePage, PoliticalStudioPage, PoliticalPreviewPage e Zero19MyOrdersPage). Banner `IdeaHomeBanner` (seção `ideia`, logo depois do `palmeiras`) e o selo "Viralizou" do Palmeiras em `PoliticalHomeModules.tsx` + `political-home.css` (classes `ph-ideia*`, `ph-hot`, `ph-shine`, `ph-spark`).
 
+- **Barra da produção da ZERO19** (09/12): `src/components/zero19/Zero19ProductionBar.tsx` (números de `public.zero19_production_board`, os mesmos da página Pedidos a produzir do 019): no `DashboardLayout` (painel e PDV, só ZERO19) e no rodapé da página do QR (`ProductionReadyPage`, `onPick`). "Adicionar valor à venda" com "É uma arte" (ZERO19): `ExtraValueBox` (`allowArt`) → `SalesInterface` monta uma personalização "Só a arte (DTF)" (`art_source NOTE`, `without_application`, `zero19_commission_kind PRINT`); a descrição dos valores adicionais sai na via de produção (`couponExtraNotes` em `src/lib/productionReceiptPieces.ts`).
+
 ### 019 Personalizações
 
 Em **Montar filme → Cor da fonte → Pegar cor no filme**, toque na tinta de uma estampa da prévia. A janela volta com a cor escolhida para a escrita ou o grupo selecionado. Confirme para aplicar. **Cancelar** ou **Esc** volta à cor anterior.
@@ -263,6 +265,8 @@ Em **Montar filme → Cor da fonte → Pegar cor no filme**, toque na tinta de u
 ---
 
 - **Estampas da loja** (2.17.106/2.17.107, `scripts/build-store-prints-v106.mjs` e `-v107.mjs`; Monte sua peça): `loja-estampas/page.js` + `loja-estampas.css`, rota `/estampas-loja`, botão "🛍 Estampas da loja" no menu. Aba **Estampas**: sobe a estampa (corta a sobra com alfa ≥ 8 + 2 px; na medida, ≥ 300 DPI = pixels exatos pelo `createPngWriter` do `png-split.js`, abaixo = ampliada para 300 DPI), categoria (Marca pede "Qual marca?") e o filtro por categoria, cria a arte na biblioteca ZERO19 (pasta "Estampas da loja", bucket `z19p-assets`, perfil de impressão pronto) por `zero19_studio_create_asset`, sobe a prévia pública em `product_images/<loja>/studio/prints/` e grava medida, preço, categoria e as posições de cada peça (`zero19_studio_save_print`). Aba **Peças e posições**: posições de cada peça arrastando no mockup (`zero19_studio_save_positions`), "＋ Posições padrão" (`KIND_SEEDS`) e "Copiar de outra peça". O desenho é `loja-estampas/studio-core.js`, GERADO do NovoVenduss: depois de mexer em `src/lib/zero19Studio*.ts`, rode `node scripts/sync-studio-core.mjs` no 019 e o build. Teste: `node scripts/zero19-store-prints-browser-qa.mjs [pasta]` (depois do build).
+
+- **Pedidos a produzir, barra fixa e modo foco** (2.17.110, `scripts/build-production-focus-v110.mjs`): `production-board.js` (página `#/producao` e painel do Montar filme `window.z19Board.openPanel()`; dados de `public.zero19_production_board`, a mesma lista e os mesmos números da barra; pronto = `zero19_confirm_order_produced`, entregue = `zero19_deliver_order`, já impressa = `z19p_zero19_mark_items_printed`; "Mandar para o filme" chama `window.__z19FilmPending({preselectProject, preselectItems, autoAdd:true})`, que é o próprio Aguardando produção marcando e adicionando sozinho; fora do filme guarda o pedido em `sessionStorage['z19-board-film']` e abre o filme), `production-bar.js` (barra fixa; `p_counts_only`), `focus-mode.js` (chave, menu, barra do celular, botões e partes do filme no foco, tela de configurar; `z19p_focus_get/set/save_config`), `production-board.css` (tudo isso + rolagem única de "Artes adicionadas" + cartões das curvas). Curvas do TIFF: `film-curve.js` (`syncCurveLibraryRemote`, banco `z19p_curves_get/save`, cópia no aparelho). Nome do arquivo: `filmExportBase(media,{curve})` no `production-v217.js`. "Voltar para Pedidos a produzir" depois de subir arte: `sessionStorage['z19-return-to']`. Teste: `node scripts/production-board-browser-qa.mjs [pasta]`.
 
 ## 9. Regras que mais dão problema (resumo; detalhe e data no AGENTS.md)
 
@@ -281,6 +285,7 @@ Em **Montar filme → Cor da fonte → Pegar cor no filme**, toque na tinta de u
 13. **Visual**: claro, barra escura fina, botões pastel por função, botão principal laranja ZERO19, sem rolagem lateral, alvos grandes no totem.
 14. **TV pública** sem dados pessoais (nome de cadastro, WhatsApp, endereço). Tokens nunca no navegador.
 15. **Medidas das artes** (pedidos novos): arte comum pela largura do público (masc. 28 · fem. 25 · inf. 20 cm); artes com "22" no nome e Números Brasil pela altura; arte com medida própria em `political_prints.art_size_cm`.
+16. **Tudo modular** (09/12, regra fixa do dono): tela, botão, menu, aviso ou número novo nasce com liga/desliga e edição numa tela de configurações do próprio sistema (ex.: 🎯 Configurar modo foco), e o caminho antigo continua acessível.
 
 ---
 
@@ -292,6 +297,7 @@ Em **Montar filme → Cor da fonte → Pegar cor no filme**, toque na tinta de u
 - Todo pedido novo vira **item no `PENDENCIAS.md`**; atualize ao mudar de estado. Não troque de assunto deixando coisa iniciada sem teste ou registro.
 - Antes de entregar: testes, fotos de tela no PC e no celular, tipos/lint/build. Diga o que falta **ele** fazer (rebuild no Portainer, rodar SQL, testar no localhost, conectar uma integração).
 - Quando ele sai e diz "pode fazer tudo": faça só o que já está confirmado; o que tiver dúvida fica registrado para perguntar.
+- **Construa modular** (09/12): tudo o que você fizer precisa poder ser ligado, desligado, editado, criado e excluído pelo próprio sistema (configurações), sem o dono ter que pedir de novo.
 - Ele usa Mac (Safari/Chrome), celular e o totem da loja.
 
 ---

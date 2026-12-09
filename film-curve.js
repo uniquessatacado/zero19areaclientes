@@ -36,11 +36,46 @@ export function loadCurveLibrary(ownerId='local'){
   return {storageKey,profiles,defaultId:selected.id};
 }
 
+// 09/12 (dono: "salvar a curva de cor com um nome para usar depois; fica salvo no banco de dados certinho"): as curvas salvas
+// ficam no banco da conta (z19p_ui_settings.curve_library, todos os aparelhos). O aparelho guarda uma cópia para abrir na hora;
+// na primeira vez, as curvas que já estavam só neste computador sobem para o banco.
+let remoteApi=null;
+export function configureCurveRemote(api){remoteApi=api||null}
+function curveRemoteFor(supabase){
+  if(!remoteApi&&supabase?.rpc)remoteApi={
+    load:async()=>{const {data,error}=await supabase.rpc('z19p_curves_get');if(error)throw error;return data||null},
+    save:async library=>{const {error}=await supabase.rpc('z19p_curves_save',{p_library:library});if(error)throw error}};
+  return remoteApi;
+}
 export function saveCurveLibrary(library){
   const profiles=(library.profiles||[]).filter(profile=>profile.id!==STANDARD_CURVE_ID).map(cleanProfile);
   const defaultId=[STANDARD_CURVE_ID,...profiles.map(profile=>profile.id)].includes(library.defaultId)?library.defaultId:STANDARD_CURVE_ID;
-  localStorage.setItem(library.storageKey,JSON.stringify({defaultId,profiles}));
+  let synced=false;try{synced=Boolean(JSON.parse(localStorage.getItem(library.storageKey)||'{}')?.synced)}catch{}
+  localStorage.setItem(library.storageKey,JSON.stringify({defaultId,profiles,synced}));
+  if(remoteApi)remoteApi.save({defaultId,profiles}).then(()=>{try{localStorage.setItem(library.storageKey,JSON.stringify({defaultId,profiles,synced:true}))}catch{}}).catch(error=>console.warn('curvas no banco',error?.message||error));
   return {...library,profiles:[STANDARD_CURVE_PROFILE,...profiles],defaultId};
+}
+/** Lê as curvas do banco (todos os aparelhos). Sem banco (ou erro), fica com as do aparelho. */
+export async function syncCurveLibraryRemote(supabase,ownerId='local'){
+  const local=loadCurveLibrary(ownerId),api=curveRemoteFor(supabase);if(!api)return local;
+  let stored={};try{stored=JSON.parse(localStorage.getItem(local.storageKey)||'{}')||{}}catch{}
+  const data=await api.load();
+  const remote=Array.isArray(data?.profiles)?data.profiles.map(cleanProfile).filter(profile=>profile.id!==STANDARD_CURVE_ID):null;
+  const localCustom=local.profiles.filter(profile=>profile.id!==STANDARD_CURVE_ID);
+  // Depois da primeira subida o banco manda (curva apagada em outro aparelho não volta); antes disso junta as deste aparelho.
+  const profiles=remote&&stored.synced?remote:[...(remote||[]),...localCustom.filter(profile=>!(remote||[]).some(item=>item.id===profile.id))];
+  const ids=[STANDARD_CURVE_ID,...profiles.map(profile=>profile.id)];
+  const defaultId=ids.includes(data?.defaultId)?data.defaultId:ids.includes(local.defaultId)?local.defaultId:STANDARD_CURVE_ID;
+  const upload=!remote||profiles.length!==remote.length||data?.defaultId!==defaultId;
+  if(upload)await api.save({defaultId,profiles});
+  localStorage.setItem(local.storageKey,JSON.stringify({defaultId,profiles,synced:true}));
+  return {storageKey:local.storageKey,profiles:[STANDARD_CURVE_PROFILE,...profiles],defaultId};
+}
+/** Desenho pequeno da curva (para os cartões). */
+export function curveSparkPath(inputPercent,outputPercent,width=60,height=40){
+  const lut=createInkCurveLut(inputPercent,outputPercent);let d='';
+  for(let x=0;x<=255;x+=15){d+=(x?' L':'M')+(x/255*width).toFixed(1)+' '+(height-lut[x]/255*height).toFixed(1)}
+  return d+' L'+width+' '+(height-lut[255]/255*height).toFixed(1);
 }
 
 export function upsertCurveProfile(library,profile){
