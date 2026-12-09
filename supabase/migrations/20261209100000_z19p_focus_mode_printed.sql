@@ -183,3 +183,8 @@ revoke all on function public.z19p_curves_get() from public, anon;
 revoke all on function public.z19p_curves_save(jsonb) from public, anon;
 grant execute on function public.z19p_curves_get() to authenticated;
 grant execute on function public.z19p_curves_save(jsonb) to authenticated;
+
+-- 4) Pronto/Entregue sem avisar o cliente (09/12, dono: "já vem marcado avisar o cliente; se eu desmarcar, só altera no sistema").
+--    zero19_board_ready/zero19_board_deliver chamam as funções de sempre e, com p_notify = false, anotam a etapa nova em
+--    zero19_wa_private.order_state (a varredura não manda) e cancelam aviso pendente do pedido, na mesma transação.
+-- (aplicado em 09/12; ver o texto completo no banco: political_private.zero19_wa_skip, public.zero19_board_ready, public.zero19_board_deliver)

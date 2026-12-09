@@ -127,8 +127,8 @@ async function rpc(name,args={}){await new Promise(r=>setTimeout(r,25));window.q
  if(name==='z19p_focus_set'){window.qa.focus.enabled=Boolean(args.p_enabled);window.qa.focusSets=(window.qa.focusSets||0)+1;return {data:{...window.qa.focus},error:null};}
  if(name==='z19p_focus_save_config'){window.qa.focus.config=args.p_config;window.qa.focusSaved=(window.qa.focusSaved||0)+1;return {data:{...window.qa.focus},error:null};}
  if(name==='z19p_zero19_mark_items_printed'){window.qa.printedItems=(window.qa.printedItems||[]).concat([args]);let changed=0;for(const w of data.z19p_zero19_work_items){if(!(args.p_work_item_ids||[]).includes(w.id))continue;if(!args.p_undo&&PRE.includes(w.stage)){w.metadata={...(w.metadata||{}),printed_manual:{from_stage:w.stage}};w.stage='production';changed++;}else if(args.p_undo&&w.stage==='production'){w.stage=w.metadata?.printed_manual?.from_stage||'ready_production';delete w.metadata.printed_manual;changed++;}}return {data:{changed},error:null};}
- if(name==='zero19_confirm_order_produced'){window.qa.readyOrders=(window.qa.readyOrders||[]).concat([args.p_order_id]);for(const w of data.z19p_zero19_work_items)if(w.order_id===args.p_order_id&&!['delivered','cancelled'].includes(w.stage))w.stage='ready_pickup';return {data:{success:true,paid:true},error:null};}
- if(name==='zero19_deliver_order'){window.qa.deliveredOrders=(window.qa.deliveredOrders||[]).concat([args.p_order_id]);for(const w of data.z19p_zero19_work_items)if(w.order_id===args.p_order_id)w.stage='delivered';return {data:{success:true,balance_due:0},error:null};}
+ if(name==='zero19_board_ready'||name==='zero19_confirm_order_produced'){window.qa.notify=(window.qa.notify||[]).concat([args.p_notify]);window.qa.readyOrders=(window.qa.readyOrders||[]).concat([args.p_order_id]);for(const w of data.z19p_zero19_work_items)if(w.order_id===args.p_order_id&&!['delivered','cancelled'].includes(w.stage))w.stage='ready_pickup';return {data:{success:true,paid:true},error:null};}
+ if(name==='zero19_board_deliver'||name==='zero19_deliver_order'){window.qa.notify=(window.qa.notify||[]).concat([args.p_notify]);window.qa.deliveredOrders=(window.qa.deliveredOrders||[]).concat([args.p_order_id]);for(const w of data.z19p_zero19_work_items)if(w.order_id===args.p_order_id)w.stage='delivered';return {data:{success:true,balance_due:0},error:null};}
  if(name==='z19p_curves_get')return {data:window.qa.curves||null,error:null};
  if(name==='z19p_curves_save'){window.qa.curves=args.p_library;window.qa.curveSaves=(window.qa.curveSaves||0)+1;return {data:args.p_library,error:null};}
  if(name==='zero19_production_photo_manifest')return {data:{fingerprint:'0'.repeat(32),photo_count:0},error:null};
@@ -242,8 +242,11 @@ try{
   await wait(`!document.querySelector('.pb-modal')`,'janela fecha',5000);
   assert(await cardButton(50005,'Entregue'),'botão Entregue na Eva');
   await wait('document.querySelector(".pb-modal [data-pb-confirm]")','janela Entregue',8000);await shot('04-entregue');
+  assert(await evaluate('document.querySelector(".pb-modal [data-pb-notify]").checked'),'avisar já vem marcado');
+  await evaluate('document.querySelector(".pb-modal [data-pb-notify]").click()');
   await evaluate('document.querySelector(".pb-modal [data-pb-confirm]").click()');
   await wait('window.qa.deliveredOrders?.length===1','entregue',10000);
+  assert.deepEqual(await evaluate('window.qa.notify'),[true,false],'pronto avisa; entregue desmarcado não avisa');
   await delay(500);cards=await visibleOrders();assert(!cards.some(c=>c.name==='Eva Pronta'),'entregue sai da lista');
 
   // 6) Celular: sem rolagem lateral, barra acima da barra de navegação.

@@ -401,12 +401,13 @@ export function createProductionBoard(ctx) {
       <p class="pb-modal-who">${h(order.customer_name || 'Cliente')}</p>
       ${!order.paid ? '<p class="pb-modal-alert">Pedido NÃO pago: receba do cliente antes de entregar.</p>' : ''}
       ${pending ? `<p class="pb-modal-warn">Ainda ${pending === 1 ? 'tem 1 arte' : 'tem ' + pending + ' artes'} sem imprimir no sistema. Marcar pronto conclui todas as artes do pedido.</p>` : ''}
-      <p>${order.pickup ? 'O cliente recebe no WhatsApp que o pedido está <b>pronto para retirar</b>.' : 'Fica pronto para gerar a etiqueta. O cliente recebe o aviso no WhatsApp.'}</p>
+      <p>${order.pickup ? 'O pedido fica <b>pronto para retirar</b>.' : 'Fica pronto para gerar a etiqueta.'}</p>
       <div class="pb-photo"><b>Foto do pedido pronto <small>(opcional · vai junto da mensagem)</small></b>
         <div class="pb-photo-buttons"><button type="button" class="pb-btn" data-pb-camera>📷 Câmera</button><button type="button" class="pb-btn" data-pb-gallery>🖼 Galeria</button></div>
         <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden data-pb-camera-input>
         <input type="file" accept="image/jpeg,image/png,image/webp" hidden data-pb-gallery-input>
         <div class="pb-photo-list" data-pb-photo-list></div><small data-pb-photo-status></small></div>
+      <label class="pb-notify"><input type="checkbox" data-pb-notify checked><span><b>Avisar o cliente no WhatsApp</b><small>Desmarque para só mudar no sistema, sem mandar mensagem.</small></span></label>
       <div class="pb-modal-actions"><button type="button" class="pb-btn" data-pb-modal-close>Cancelar</button><button type="button" class="pb-btn pb-primary" data-pb-confirm>✅ Marcar pronto sem foto</button></div>`);
     let photos = 0, uploading = false, manifest = null;
     const status = m.el.querySelector('[data-pb-photo-status]'), confirm = m.el.querySelector('[data-pb-confirm]');
@@ -436,12 +437,13 @@ export function createProductionBoard(ctx) {
     confirm.onclick = async () => {
       if (uploading) return;
       setBusy(confirm, true, 'Marcando…');
-      let {data: result, error} = await supabase.rpc('zero19_confirm_order_produced', {p_order_id: order.order_id, p_actor_name: ctx.actorName?.() || null});
+      const notify = m.el.querySelector('[data-pb-notify]')?.checked !== false;
+      let {data: result, error} = await supabase.rpc('zero19_board_ready', {p_order_id: order.order_id, p_actor_name: ctx.actorName?.() || null, p_notify: notify});
       if (error && /photo|foto/i.test(error.message || '') && !photos) error = new Error('O banco ainda pede foto: tire uma foto (a atualização do banco desta página ainda não foi aplicada).');
       setBusy(confirm, false);
       if (error) { status.textContent = error.message || 'Não foi possível marcar como pronto.'; return; }
       m.close();
-      toast(`Pedido #${order.number} pronto${result?.paid === false ? ' · NÃO pago' : ''} · o aviso vai para o WhatsApp do cliente.`, 'ok');
+      toast(`Pedido #${order.number} pronto${result?.paid === false ? ' · NÃO pago' : ''}${notify ? ' · o aviso vai para o WhatsApp do cliente.' : ' · sem aviso ao cliente.'}`, 'ok');
       ctx.zero19Orders?.invalidate?.(); changed();
       await refresh(root, compact, {quiet: true});
     };
@@ -453,17 +455,19 @@ export function createProductionBoard(ctx) {
       <p class="pb-modal-who">${h(order.customer_name || 'Cliente')}</p>
       ${!order.paid ? `<p class="pb-modal-alert">Pedido NÃO pago${order.pay_at_pickup ? ' (paga na retirada)' : ''}: receba antes de entregar (pelo PDV ou pela página do QR).</p>` : ''}
       ${!order.ready ? '<p class="pb-modal-warn">O pedido ainda não estava marcado como pronto: as etapas são concluídas sozinhas.</p>' : ''}
-      <p>O pedido fica <b>Entregue</b> e o cliente recebe a mensagem de retirada no WhatsApp.</p>
+      <p>O pedido fica <b>Entregue</b>.</p>
+      <label class="pb-notify"><input type="checkbox" data-pb-notify checked><span><b>Avisar o cliente no WhatsApp</b><small>Mensagem de retirada. Desmarque se o cliente já retirou há dias: só tira da lista.</small></span></label>
       <div class="pb-modal-actions"><button type="button" class="pb-btn" data-pb-modal-close>Cancelar</button><button type="button" class="pb-btn pb-primary" data-pb-confirm>🤝 Sim, entregue</button></div><small data-pb-modal-status></small>`);
     const confirm = m.el.querySelector('[data-pb-confirm]');
     confirm.onclick = async () => {
       setBusy(confirm, true, 'Salvando…');
-      const {data: result, error} = await supabase.rpc('zero19_deliver_order', {p_order_id: order.order_id, p_actor_name: ctx.actorName?.() || null});
+      const notify = m.el.querySelector('[data-pb-notify]')?.checked !== false;
+      const {data: result, error} = await supabase.rpc('zero19_board_deliver', {p_order_id: order.order_id, p_actor_name: ctx.actorName?.() || null, p_notify: notify});
       setBusy(confirm, false);
       if (error) { m.el.querySelector('[data-pb-modal-status]').textContent = error.message || 'Não foi possível marcar entregue.'; return; }
       m.close();
       const due = Number(result?.balance_due) || 0;
-      toast(`Pedido #${order.number} entregue${due > 0 ? ` · ATENÇÃO: falta receber R$ ${due.toFixed(2).replace('.', ',')}` : ''}.`, due > 0 ? 'err' : 'ok');
+      toast(`Pedido #${order.number} entregue${notify ? '' : ' · sem aviso ao cliente'}${due > 0 ? ` · ATENÇÃO: falta receber R$ ${due.toFixed(2).replace('.', ',')}` : ''}.`, due > 0 ? 'err' : 'ok');
       ctx.zero19Orders?.invalidate?.(); changed();
       await refresh(root, compact, {quiet: true});
     };

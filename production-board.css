@@ -255,3 +255,7 @@ body .film-page .film-items-panel>#filmItems{flex:1 1 auto;min-height:0;max-heig
 @media(max-width:560px){.curve-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .curve-field .curve-card,.curve-field .curve-card *{text-transform:none;letter-spacing:normal}
 .film-export-modal .curve-launcher,.curve-launcher{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:6px}
+.pb-notify{display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;border:2px solid #86efac;background:#f0fdf4;cursor:pointer}
+.pb-notify input{width:26px;height:26px;flex:0 0 auto;accent-color:#16a34a}
+.pb-notify b{display:block;font-size:15px}.pb-notify small{display:block;font-size:13px;font-weight:700;color:#475569}
+.pb-notify:has(input:not(:checked)){border-color:#cbd5e1;background:#f8fafc}
