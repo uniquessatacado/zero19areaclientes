@@ -377,3 +377,5 @@ Dependência cruzada: acompanhar também `C:\sistemas visualcode\venduss\novoven
 - Limite: preservação no PDV vale para composição existente inalterada (preços/pagamento podem mudar); editar peças/quantidades segue fluxo próprio. Nenhuma pendência anterior foi encerrada por esta correção.
 
 - 14/11: 019 2.17.100 no Git, FALTA publicar na Vercel (login expirou: dono roda `npx vercel login`, depois deploy e conferir 2.17.100 no ar). Rebuild do NovoVenduss no Portainer continua pendente (dono). Avisos aos clientes: dono revisar e ligar.
+
+- 09/12 (8) · Central de produção 2ª versão + pergunta "a peça já está separada?" no PDV: no Git (NovoVenduss 8547368d). FALTA: rebuild no Portainer, dono testar o PDV no localhost e a central no totem de verdade; tela para trocar a senha da central.
