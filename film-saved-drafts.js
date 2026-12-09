@@ -1,3 +1,5 @@
+// 09/12 (dono: "rascunho salvo, filme montado, tudo no banco para abrir igual em todo lugar"): os rascunhos salvos são da loja
+// (todos os logins da conta), não mais só de quem salvou.
 import {sanitizeFilmDraft,FILM_DRAFT_MAX_BYTES} from './film-draft.js?v=2.17.6';
 export const NAMED_FILM_DRAFT_KIND='named_film_draft_v1';
 export function checkedNamedDraft(input,ownerId){
@@ -13,7 +15,7 @@ export function checkedNamedDraft(input,ownerId){
 export function createSavedFilmDrafts({supabase,owner,user}){
   const account=String(owner()||''),actor=String(user()||'');
   const guard=()=>{if(!account||!actor||account!==String(owner()||'')||actor!==String(user()||''))throw new Error('A conta mudou. Reabra o filme.');};
-  const base=()=>supabase.from('z19p_print_jobs').select('id,name,updated_at,film_width_cm,calculated_length_cm').eq('owner_id',account).eq('created_by',actor).eq('settings_snapshot->>kind',NAMED_FILM_DRAFT_KIND);
+  const base=()=>supabase.from('z19p_print_jobs').select('id,name,updated_at,film_width_cm,calculated_length_cm').eq('owner_id',account).eq('settings_snapshot->>kind',NAMED_FILM_DRAFT_KIND);
   return {
     async list(offset=0){guard();const result=await base().order('updated_at',{ascending:false}).order('id').range(offset,offset+49);guard();if(result.error)throw result.error;return {rows:result.data||[],more:(result.data||[]).length===50};},
     async save(input,title,widthCm,mediaId=null){
@@ -28,8 +30,8 @@ export function createSavedFilmDrafts({supabase,owner,user}){
       return result.data;
     },
     async load(id){
-      guard();const result=await supabase.from('z19p_print_jobs').select('*').eq('id',id).eq('owner_id',account).eq('created_by',actor).eq('settings_snapshot->>kind',NAMED_FILM_DRAFT_KIND).single();guard();if(result.error)throw result.error;
-      const row=result.data;if(row?.owner_id!==account||row?.created_by!==actor||row.settings_snapshot?.kind!==NAMED_FILM_DRAFT_KIND||row.settings_snapshot?.draft?.ownerId!==account)throw new Error('Rascunho não disponível para este usuário.');
+      guard();const result=await supabase.from('z19p_print_jobs').select('*').eq('id',id).eq('owner_id',account).eq('settings_snapshot->>kind',NAMED_FILM_DRAFT_KIND).single();guard();if(result.error)throw result.error;
+      const row=result.data;if(row?.owner_id!==account||row.settings_snapshot?.kind!==NAMED_FILM_DRAFT_KIND||row.settings_snapshot?.draft?.ownerId!==account)throw new Error('Rascunho não disponível nesta conta.');
       return {...checkedNamedDraft(row.settings_snapshot.draft,account),name:row.name};
     }
   };
